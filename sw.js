@@ -1,4 +1,4 @@
-const CACHE = 'vinylotheque-v12';
+const CACHE = 'vinylotheque-v13';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
