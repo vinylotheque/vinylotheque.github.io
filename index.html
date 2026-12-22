@@ -563,7 +563,7 @@ video{width:100%;border-radius:18px;background:#000;display:block;aspect-ratio:3
     </div>
     <div class="box">
       <h3>Mettre à jour les valeurs</h3>
-      <p class="note">Recalcule la valeur de chaque vinyle lié à Discogs : prix médian des exemplaires en vente sur plusieurs éditions, pour éviter les prix délirants. Environ 5 secondes par disque.</p>
+      <p class="note">Recalcule la valeur de chaque vinyle lié à Discogs : prix de ton édition, ou à défaut médiane des rééditions récentes, pour éviter les prix de pressages de collection. Quelques secondes par disque.</p>
       <button class="btn dark full" id="updVals">Lancer la mise à jour</button>
       <div class="prog" id="prog"><i></i></div>
       <p class="note" id="updInfo"></p>
@@ -805,13 +805,14 @@ const r2=x=>Math.round((+x||0)*100)/100;
 const median=a=>{a=a.filter(x=>x>0).sort((x,y)=>x-y);if(!a.length)return 0;const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2;};
 async function statPrice(rid){try{const s=await dg('/marketplace/stats/'+rid,{curr_abbr:'EUR'});return {p:(s.lowest_price&&s.lowest_price.value)||0,n:s.num_for_sale||0};}catch(e){if(/Token/.test(e.message))throw e;return {p:0,n:0};}}
 async function estimateValue(rid,mid,edition){
-  const own=rid?await statPrice(rid):{p:0,n:0};
-  if(edition&&own.p&&own.n>=3)return r2(own.p);
-  if(!mid)return own.n>=2?r2(own.p):0;
+  /* 1) édition précise connue : son propre prix si au moins 2 exemplaires en vente */
+  if(rid&&edition){const own=await statPrice(rid);if(own.p&&own.n>=2)return r2(own.p);if(!mid)return r2(own.p);}
+  if(!mid){if(rid){const s=await statPrice(rid);return s.n>=2?r2(s.p):0;}return 0;}
+  /* 2) sinon : médiane des rééditions vinyle récentes (les pressages originaux de collection faussent tout) */
   let ids=[];
-  try{const v=await dg(`/masters/${mid}/versions`,{per_page:25,format:'Vinyl'});ids=(v.versions||[]).map(x=>x.id).filter(i=>i!==rid).slice(0,5);}catch(e){}
-  const ps=own.p?[own.p]:[];
-  for(const i of ids){const s=await statPrice(i);if(s.p)ps.push(s.p);}
+  try{const v=await dg(`/masters/${mid}/versions`,{per_page:25,format:'Vinyl',sort:'released',sort_order:'desc'});ids=(v.versions||[]).map(x=>x.id).slice(0,6);}catch(e){}
+  const ps=[];
+  for(const i of ids){const s=await statPrice(i);if(s.p&&s.n>=2)ps.push(s.p);}
   return r2(median(ps));
 }
 function errMsg(e){
@@ -1078,7 +1079,8 @@ async function pickCover(id){
     if(r.kind==='master'){const m=await dg('/masters/'+r.id);editing.discogsId=m.main_release||null;editing.masterId=r.id;}
     else{editing.discogsId=r.id;editing.masterId=r.master_id||null;}
     if(editing.discogsId&&!f.value.value){
-      const v=await estimateValue(editing.discogsId,editing.masterId,r.kind!=='master');
+      editing.editionKnown=r.kind!=='master';
+      const v=await estimateValue(editing.discogsId,editing.masterId,editing.editionKnown);
       if(v&&!f.value.value)f.value.value=v;
     }
   }catch(e){}
@@ -1207,8 +1209,8 @@ async function pick(el){
     if(el.dataset.mid){
       const mid=+el.dataset.mid,m=await dg('/masters/'+mid);
       const r=await dg('/releases/'+m.main_release);
-      const value=await estimateValue(m.main_release,mid,false);
-      rec=buildRec(r,((m.images||[])[0]||{}).uri,value,mid);
+      const value=await estimateValue(null,mid,false);
+      rec=buildRec(r,((m.images||[])[0]||{}).uri,value,mid);rec.editionKnown=false;
       if(m.year)rec.year=m.year;
       if(!rec.genre&&(m.genres||[])[0])rec.genre=m.genres[0];
     }else{
@@ -1267,7 +1269,7 @@ async function updateValues(){
     $('prog').firstElementChild.style.width=(n/L.length*100)+'%';
     try{
       if(r.masterId===undefined){const rel=await dg('/releases/'+r.discogsId);r.masterId=rel.master_id||null;}
-      const v=await estimateValue(r.discogsId,r.masterId,false);
+      const v=await estimateValue(r.discogsId,r.masterId,r.editionKnown!==false);
       if(v){r.value=v;ok++;}
       await DB.put(r);
     }catch(e){if(/Token/.test(e.message)||e.message==='NO_TOKEN'){toast(errMsg(e));break;}}
