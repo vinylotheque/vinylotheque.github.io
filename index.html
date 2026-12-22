@@ -380,6 +380,10 @@ video{width:100%;border-radius:18px;background:#000;display:block;aspect-ratio:3
 .asub{text-align:center;color:var(--mut);margin:8px 0 22px;font-weight:500}
 .auth[data-m=signup] #aForm [class*=" a-"]:not(.a-su),.auth[data-m=login] #aForm [class*=" a-"]:not(.a-in),.auth[data-m=setup] #aForm [class*=" a-"]:not(.a-set),.auth[data-m=setup] #aTabs{display:none}
 .auth .search input{border:none!important;background:none!important;box-shadow:none!important;padding:0!important}
+.segtabs.three{grid-template-columns:1fr 1fr 1fr}
+.reshead{display:flex;align-items:center;gap:10px;margin:14px 0 4px;font-weight:800}
+.reshead button{border:none;background:var(--soft);border-radius:999px;padding:7px 12px;font-weight:800;font-size:13px}
+.res.art img{border-radius:50%}
 #toast{position:fixed;left:50%;bottom:calc(98px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px 12px 16px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s cubic-bezier(.2,.9,.25,1);z-index:60;max-width:92vw;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{border:none;background:none;color:#ffb38f;font-weight:800;font-size:14px;padding:2px 4px}
@@ -440,9 +444,10 @@ video{width:100%;border-radius:18px;background:#000;display:block;aspect-ratio:3
       <div id="tokWarn"></div>
       <div class="search" id="sBox">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-        <input id="sq" type="search" placeholder="Cherche sur Discogs…" autocomplete="off" enterkeyhint="search">
+        <input id="sq" type="search" placeholder="Album ou artiste…" autocomplete="off" enterkeyhint="search">
         <button class="clr" id="sClr" aria-label="Effacer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
+      <div class="segtabs three" id="sKind" style="margin:10px 0 0"><button data-k="album" class="on">Albums</button><button data-k="artist">Artistes</button><button data-k="release">Éditions</button></div>
       <div class="tiles" id="tiles">
         <button class="tile" id="sScan"><div class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6v12M7 6v12M10.5 6v12M14 6v12M16.5 6v12M20 6v12"/></svg></div><b>Scanner</b><span>Code-barres de la pochette</span></button>
         <button class="tile" id="sManual"><div class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></div><b>À la main</b><span>Remplir la fiche soi-même</span></button>
@@ -508,8 +513,8 @@ video{width:100%;border-radius:18px;background:#000;display:block;aspect-ratio:3
       <div class="ecov" id="eCov"></div>
       <div class="covsug" id="eCovSug"></div>
       <form id="eForm" onsubmit="return false">
-        <div class="field"><label>Artiste *</label><input name="artist" autocomplete="off"></div>
-        <div class="field"><label>Album *</label><input name="title" autocomplete="off"></div>
+        <div class="field"><label>Artiste *</label><input name="artist" autocomplete="off"><div class="labsug" id="eArtSug"></div></div>
+        <div class="field"><label>Album *</label><input name="title" autocomplete="off"><div class="labsug" id="eAlbSug"></div></div>
         <div class="field"><label>Année de sortie</label>
           <label class="selbox"><select name="year" id="eYear"></select><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></label>
         </div>
@@ -558,7 +563,7 @@ video{width:100%;border-radius:18px;background:#000;display:block;aspect-ratio:3
     </div>
     <div class="box">
       <h3>Mettre à jour les valeurs</h3>
-      <p class="note">Récupère le prix le plus bas actuel sur Discogs pour chaque vinyle lié. Environ 1 seconde par disque.</p>
+      <p class="note">Recalcule la valeur de chaque vinyle lié à Discogs : prix médian des exemplaires en vente sur plusieurs éditions, pour éviter les prix délirants. Environ 5 secondes par disque.</p>
       <button class="btn dark full" id="updVals">Lancer la mise à jour</button>
       <div class="prog" id="prog"><i></i></div>
       <p class="note" id="updInfo"></p>
@@ -776,17 +781,38 @@ function countTo(el,to,fmt){
 
 /* ---------- Discogs ---------- */
 const API='https://api.discogs.com';
-async function dg(path,params={}){
+const dgTimes=[];
+async function dgSlot(){
+  for(;;){const now=Date.now();while(dgTimes.length&&now-dgTimes[0]>60000)dgTimes.shift();
+    if(dgTimes.length<55){dgTimes.push(now);return;}
+    await sleep(60000-(now-dgTimes[0])+100);}
+}
+async function dg(path,params={},retry=1){
   const tok=localStorage.getItem('dgToken');
   if(!tok)throw new Error('NO_TOKEN');
   const u=new URL(API+path);
   Object.entries(params).forEach(([k,v])=>u.searchParams.set(k,v));
   u.searchParams.set('token',tok);
+  await dgSlot();
   const r=await fetch(u.toString());
   if(r.status===401)throw new Error('Token Discogs invalide.');
-  if(r.status===429)throw new Error('Discogs sature, réessaie dans une minute.');
+  if(r.status===429){if(retry>0){await sleep(6000);return dg(path,params,retry-1);}throw new Error('Discogs sature, réessaie dans une minute.');}
   if(!r.ok)throw new Error('Erreur Discogs ('+r.status+').');
   return r.json();
+}
+/* Valeur marché : médiane des prix les plus bas sur plusieurs éditions vinyle (évite les prix délirants) */
+const r2=x=>Math.round((+x||0)*100)/100;
+const median=a=>{a=a.filter(x=>x>0).sort((x,y)=>x-y);if(!a.length)return 0;const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2;};
+async function statPrice(rid){try{const s=await dg('/marketplace/stats/'+rid,{curr_abbr:'EUR'});return {p:(s.lowest_price&&s.lowest_price.value)||0,n:s.num_for_sale||0};}catch(e){if(/Token/.test(e.message))throw e;return {p:0,n:0};}}
+async function estimateValue(rid,mid,edition){
+  const own=rid?await statPrice(rid):{p:0,n:0};
+  if(edition&&own.p&&own.n>=3)return r2(own.p);
+  if(!mid)return own.n>=2?r2(own.p):0;
+  let ids=[];
+  try{const v=await dg(`/masters/${mid}/versions`,{per_page:25,format:'Vinyl'});ids=(v.versions||[]).map(x=>x.id).filter(i=>i!==rid).slice(0,5);}catch(e){}
+  const ps=own.p?[own.p]:[];
+  for(const i of ids){const s=await statPrice(i);if(s.p)ps.push(s.p);}
+  return r2(median(ps));
 }
 function errMsg(e){
   if(e.message==='NO_TOKEN')return 'Ajoute ton token Discogs dans Réglages pour chercher automatiquement.';
@@ -1049,11 +1075,11 @@ async function pickCover(id){
   if(!f.label.value&&(r.label||[])[0])f.label.value=cleanName(r.label[0]);
   renderPickers();showCov(editing);
   try{
-    if(r.kind==='master'){const m=await dg('/masters/'+r.id);editing.discogsId=m.main_release||null;}
-    else editing.discogsId=r.id;
+    if(r.kind==='master'){const m=await dg('/masters/'+r.id);editing.discogsId=m.main_release||null;editing.masterId=r.id;}
+    else{editing.discogsId=r.id;editing.masterId=r.master_id||null;}
     if(editing.discogsId&&!f.value.value){
-      const ms=await dg('/marketplace/stats/'+editing.discogsId,{curr_abbr:'EUR'});
-      if(ms.lowest_price&&ms.lowest_price.value&&!f.value.value)f.value.value=Math.round(ms.lowest_price.value*100)/100;
+      const v=await estimateValue(editing.discogsId,editing.masterId,r.kind!=='master');
+      if(v&&!f.value.value)f.value.value=v;
     }
   }catch(e){}
 }
@@ -1070,7 +1096,7 @@ function fillEdit(r,neu){
   $('eTitle').textContent=neu?(r.wish?'Nouvelle envie':'Nouveau vinyle'):'Modifier';
   $('eSave').textContent=neu?'Ajouter à '+(r.wish?'ma wishlist':'ma collection'):'Enregistrer';
   $('eErr').textContent='';
-  $('eCovSug').innerHTML='';covSeq++;lastCovKey=covKey();
+  $('eCovSug').innerHTML='';covSeq++;lastCovKey=covKey();acClear();
   updHints();showCov(r);renderPickers();
   $('sEdit').querySelector('.sbody').scrollTop=0;
 }
@@ -1112,26 +1138,43 @@ function openAdd(){
   $('addTitle').textContent=mode==='wish'?'Ajouter une envie':'Ajouter un vinyle';
   tokWarn();openSheet('sAdd');
 }
+let sKind='album';
+const resRow=(attr,img,t,sub,cls='')=>`<div class="res ${cls}" ${attr}><img src="${esc(img||'')}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div style="min-width:0"><div class="t">${esc(t)}</div><div class="s">${sub}</div></div><span class="go">${ICON.arrow}</span></div>`;
+function stag(box){box.classList.add('stagger');[...box.children].forEach((c,i)=>c.style.animationDelay=Math.min(i,10)*30+'ms');setTimeout(()=>box.classList.remove('stagger'),700);}
+function searchErr(box,e){
+  box.innerHTML=`<p class="note err">${esc(errMsg(e))}</p>${e.message==='NO_TOKEN'?'<button class="btn dark full" id="goSet" style="margin-top:10px">Aller dans Réglages</button>':''}`;
+  if($('goSet'))$('goSet').onclick=()=>{swapSheet('sSet');setTimeout(()=>$('tok').focus(),400);};
+}
 async function search(params){
   const seq=++searchSeq;
   const box=$('sRes');
   box.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+  const kind=params.barcode?'release':sKind;
   try{
-    const d=await dg('/database/search',{...params,type:'release',per_page:25});
+    const d=await dg('/database/search',{...params,type:kind==='album'?'master':kind,per_page:25});
     if(seq!==searchSeq)return;
-    lastRes=Object.fromEntries(d.results.map(r=>[r.id,r]));
-    if(!d.results.length){box.innerHTML=`<p class="note">Aucun résultat${params.barcode?' pour ce code-barres':''}. Essaie avec le nom de l'album, ou ajoute-le à la main.</p>`;return;}
-    box.innerHTML=d.results.map(r=>`<div class="res" data-rid="${r.id}">
-      <img src="${esc(r.thumb||'')}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-      <div style="min-width:0"><div class="t">${esc(r.title)}</div><div class="s">${[r.year,(r.format||[]).slice(0,2).join(', '),(r.label||[])[0],r.country].filter(Boolean).map(esc).join(' · ')}</div></div>
-      <span class="go">${ICON.arrow}</span>
-    </div>`).join('');
-    box.classList.add('stagger');[...box.children].forEach((c,i)=>c.style.animationDelay=Math.min(i,10)*30+'ms');setTimeout(()=>box.classList.remove('stagger'),700);
-  }catch(e){
+    const R=d.results||[];
+    lastRes=Object.fromEntries(R.map(r=>[r.id,r]));
+    if(!R.length){box.innerHTML=`<p class="note">Aucun résultat${params.barcode?' pour ce code-barres':''}. ${kind==='album'?'Essaie l\'onglet « Éditions » ou ':'Essaie autrement ou '}ajoute-le à la main.</p>`;return;}
+    if(kind==='artist')box.innerHTML=R.map(r=>resRow(`data-aid="${r.id}" data-an="${esc(cleanName(r.title))}"`,r.thumb,cleanName(r.title),'Voir ses albums','art')).join('');
+    else if(kind==='album')box.innerHTML=R.map(r=>resRow(`data-mid="${r.id}"`,r.thumb,r.title,[r.year,(r.genre||[])[0]&&gl(r.genre[0])].filter(Boolean).map(esc).join(' · '))).join('');
+    else box.innerHTML=R.map(r=>resRow(`data-rid="${r.id}"`,r.thumb,r.title,[r.year,(r.format||[]).slice(0,2).join(', '),(r.label||[])[0],r.country].filter(Boolean).map(esc).join(' · '))).join('');
+    stag(box);
+  }catch(e){if(seq===searchSeq)searchErr(box,e);}
+}
+async function artistAlbums(aid,name){
+  const seq=++searchSeq;const box=$('sRes');
+  box.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+  try{
+    const d=await dg(`/artists/${aid}/releases`,{sort:'year',sort_order:'desc',per_page:100});
     if(seq!==searchSeq)return;
-    box.innerHTML=`<p class="note err">${esc(errMsg(e))}</p>${e.message==='NO_TOKEN'?'<button class="btn dark full" id="goSet" style="margin-top:10px">Aller dans Réglages</button>':''}`;
-    if($('goSet'))$('goSet').onclick=()=>{swapSheet('sSet');setTimeout(()=>$('tok').focus(),400);};
-  }
+    const all=(d.releases||[]).filter(r=>(r.role||'Main')==='Main');
+    let L=all.filter(r=>r.type==='master');if(!L.length)L=all;
+    const seen=new Set();L=L.filter(r=>{const k=(r.title||'').toLowerCase();if(seen.has(k))return false;seen.add(k);return true;});
+    box.innerHTML=`<div class="reshead"><button id="resBack">← Retour</button><span>Albums de ${esc(name)}</span></div>`+(L.length?L.map(r=>resRow(r.type==='master'?`data-mid="${r.id}"`:`data-rid="${r.id}"`,r.thumb,r.title,esc(r.year||''))).join(''):'<p class="note">Aucun album trouvé pour cet artiste.</p>');
+    $('resBack').onclick=()=>runSearch(true);
+    stag(box);
+  }catch(e){if(seq===searchSeq)searchErr(box,e);}
 }
 function runSearch(now){
   clearTimeout(searchT);
@@ -1143,25 +1186,36 @@ function runSearch(now){
   const go=()=>search(/^\d{8,14}$/.test(code)?{barcode:code}:{q});
   if(now)go();else if(q.length>=3)searchT=setTimeout(go,650);
 }
+function buildRec(r,cover,value,mid){
+  return {
+    id:uid(),discogsId:r.id,masterId:mid||r.master_id||null,
+    artist:cleanName((r.artists||[]).map(a=>cleanName(a.anv||a.name)).join(' & ')||r.artists_sort),
+    title:r.title||'',year:r.year||'',
+    genre:(r.genres||[])[0]||'',style:(r.styles||[]).slice(0,2).join(', '),
+    label:cleanName(((r.labels||[])[0]||{}).name),
+    cover:cover||((r.images||[])[0]||{}).uri||'',
+    value:value||'',paid:'',cond:'',sleeve:'',notes:'',
+    wish:mode==='wish',added:Date.now()
+  };
+}
 async function pick(el){
-  const id=+el.dataset.rid;
   if(el.classList.contains('loading'))return;
   el.classList.add('loading');buzz(8);
   try{
-    const r=await dg('/releases/'+id);
-    let value=0;
-    try{const m=await dg('/marketplace/stats/'+id,{curr_abbr:'EUR'});value=m.lowest_price&&m.lowest_price.value||0;}catch(e){}
-    const sr=lastRes[id]||{};
-    const rec={
-      id:uid(),discogsId:r.id,
-      artist:cleanName((r.artists||[]).map(a=>cleanName(a.anv||a.name)).join(' & ')||r.artists_sort),
-      title:r.title||'',year:r.year||'',
-      genre:(r.genres||[])[0]||'',style:(r.styles||[]).slice(0,2).join(', '),
-      label:cleanName(((r.labels||[])[0]||{}).name),
-      cover:((r.images||[])[0]||{}).uri||sr.cover_image||'',
-      value:Math.round(value*100)/100||'',paid:'',cond:'',sleeve:'',notes:'',
-      wish:mode==='wish',added:Date.now()
-    };
+    if(el.dataset.aid){el.classList.remove('loading');artistAlbums(el.dataset.aid,el.dataset.an);return;}
+    let rec;
+    if(el.dataset.mid){
+      const mid=+el.dataset.mid,m=await dg('/masters/'+mid);
+      const r=await dg('/releases/'+m.main_release);
+      const value=await estimateValue(m.main_release,mid,false);
+      rec=buildRec(r,((m.images||[])[0]||{}).uri,value,mid);
+      if(m.year)rec.year=m.year;
+      if(!rec.genre&&(m.genres||[])[0])rec.genre=m.genres[0];
+    }else{
+      const id=+el.dataset.rid,r=await dg('/releases/'+id);
+      const value=await estimateValue(id,r.master_id,true);
+      rec=buildRec(r,(lastRes[id]||{}).cover_image,value,r.master_id);
+    }
     fillEdit(rec,true);
     swapSheet('sEdit');
   }catch(e){toast(errMsg(e));}
@@ -1212,10 +1266,11 @@ async function updateValues(){
     n++;$('updInfo').textContent=`${n}/${L.length} · ${r.title}`;
     $('prog').firstElementChild.style.width=(n/L.length*100)+'%';
     try{
-      const m=await dg('/marketplace/stats/'+r.discogsId,{curr_abbr:'EUR'});
-      if(m.lowest_price&&m.lowest_price.value){r.value=Math.round(m.lowest_price.value*100)/100;await DB.put(r);ok++;}
-    }catch(e){if(e.message.startsWith('Token')){toast(errMsg(e));break;}}
-    await sleep(1100);
+      if(r.masterId===undefined){const rel=await dg('/releases/'+r.discogsId);r.masterId=rel.master_id||null;}
+      const v=await estimateValue(r.discogsId,r.masterId,false);
+      if(v){r.value=v;ok++;}
+      await DB.put(r);
+    }catch(e){if(/Token/.test(e.message)||e.message==='NO_TOKEN'){toast(errMsg(e));break;}}
   }
   updating=false;$('updVals').style.opacity=1;
   $('updInfo').textContent=`Terminé : ${plural(ok,'valeur')} mise${ok>1?'s':''} à jour.`;
@@ -1575,6 +1630,45 @@ $('logout').onclick=async()=>{
   closeSheet();await F.signOut(AU);await load();
 };
 
+
+/* ---------- Autocomplétion artiste / album ---------- */
+let acT=null,acSeq=0;
+function acClear(){$('eArtSug').innerHTML='';$('eAlbSug').innerHTML='';}
+function acQueue(field){
+  clearTimeout(acT);
+  if(!localStorage.getItem('dgToken'))return;
+  const f=$('eForm').elements,v=f[field].value.trim();
+  if(v.length<2){$(field==='artist'?'eArtSug':'eAlbSug').innerHTML='';return;}
+  acT=setTimeout(()=>acRun(field),450);
+}
+async function acRun(field){
+  const seq=++acSeq,f=$('eForm').elements,v=f[field].value.trim();
+  const box=$(field==='artist'?'eArtSug':'eAlbSug');
+  try{
+    let items=[];
+    if(field==='artist'){
+      const d=await dg('/database/search',{q:v,type:'artist',per_page:8});
+      items=[...new Set((d.results||[]).map(r=>cleanName(r.title)))].filter(x=>x.toLowerCase()!==v.toLowerCase()).slice(0,6).map(x=>({label:x,val:x}));
+    }else{
+      const a=f.artist.value.trim();
+      const d=await dg('/database/search',a?{artist:a,release_title:v,type:'master',per_page:8}:{q:v,type:'master',per_page:8});
+      const seen=new Set();
+      items=(d.results||[]).map(r=>{const i=r.title.indexOf(' - ');return {art:i>0?cleanName(r.title.slice(0,i)):'',label:(i>0?r.title.slice(i+3):r.title)+(r.year?` (${r.year})`:''),val:i>0?r.title.slice(i+3):r.title};}).filter(x=>{const k=x.label.toLowerCase();if(seen.has(k))return false;seen.add(k);return x.val.toLowerCase()!==v.toLowerCase();}).slice(0,6);
+    }
+    if(seq!==acSeq||f[field].value.trim()!==v)return;
+    box.innerHTML=items.length?items.map(x=>`<button type="button" data-v="${esc(x.val)}" data-a="${esc(x.art||'')}">${esc(x.label)}</button>`).join(''):'';
+  }catch(e){box.innerHTML='';}
+}
+['eArtSug','eAlbSug'].forEach(id=>$(id).addEventListener('click',e=>{
+  const b=e.target.closest('[data-v]');if(!b)return;
+  const f=$('eForm').elements;
+  if(id==='eArtSug'){f.artist.value=b.dataset.v;$('eArtSug').innerHTML='';f.title.focus();}
+  else{f.title.value=b.dataset.v;if(b.dataset.a&&!f.artist.value.trim())f.artist.value=b.dataset.a;$('eAlbSug').innerHTML='';}
+  buzz(5);$('eErr').textContent='';clearTimeout(covT);coverSearch(false);
+}));
+$('eForm').elements.artist.addEventListener('input',()=>acQueue('artist'));
+$('eForm').elements.title.addEventListener('input',()=>acQueue('title'));
+
 /* ---------- Événements ---------- */
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 $('setBtn').innerHTML=ICON.gear;
@@ -1595,7 +1689,8 @@ $('sq').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('sq').blur();runS
 $('sClr').onclick=()=>{$('sq').value='';runSearch(false);$('sq').focus();};
 $('sScan').onclick=startScan;
 $('sManual').onclick=()=>{fillEdit({id:uid(),wish:mode==='wish',added:Date.now()},true);swapSheet('sEdit');setTimeout(()=>$('eForm').elements.artist.focus(),350);};
-$('sRes').onclick=e=>{const el=e.target.closest('[data-rid]');if(el)pick(el);};
+$('sRes').onclick=e=>{const el=e.target.closest('[data-rid],[data-mid],[data-aid]');if(el)pick(el);};
+$('sKind').onclick=e=>{const b=e.target.closest('[data-k]');if(!b||b.dataset.k===sKind)return;sKind=b.dataset.k;buzz(5);$('sKind').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('sq').placeholder=sKind==='artist'?'Nom de l\'artiste…':sKind==='album'?'Album ou artiste…':'Album, label, référence…';if($('sq').value.trim())runSearch(true);else $('sq').focus();};
 ['artist','title'].forEach(n=>$('eForm').elements[n].addEventListener('input',queueCoverSearch));
 ['artist','title'].forEach(n=>$('eForm').elements[n].addEventListener('input',()=>$('eErr').textContent=''));
 $('eSave').onclick=saveEdit;
