@@ -390,6 +390,27 @@ video{width:100%;border-radius:18px;background:#000;display:block;aspect-ratio:3
 .bday .m{flex:1;min-width:0}
 .bday .m b{display:block;font-size:15px}
 .bday .m span{font-size:13px;color:var(--acc);font-weight:700}
+.badges{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bdg{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:14px;padding:10px}
+.bdg .be{font-size:26px;width:40px;height:40px;border-radius:12px;background:var(--acc-soft);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.bdg.lock .be{filter:grayscale(1);opacity:.45;background:var(--soft)}
+.bdg .bm{min-width:0;flex:1}
+.bdg b{display:block;font-size:13px;line-height:1.2}
+.bdg span{display:block;font-size:11px;color:var(--mut);line-height:1.3;margin-top:2px}
+.bdg .bp{height:5px;background:var(--soft);border-radius:9px;overflow:hidden;margin-top:6px}
+.bdg .bp i{display:block;height:100%;background:var(--acc)}
+.bdg em{font-style:normal;font-size:10px;color:var(--mut);font-weight:700}
+.brow{display:flex;flex-wrap:wrap;gap:4px;padding:0 16px 14px;font-size:20px}
+.bpop{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;background:rgba(31,28,24,.35);animation:fadein .2s}
+.bpop.out{opacity:0;transition:opacity .35s}
+.bpopin{background:var(--bg);border-radius:26px;padding:26px 30px;text-align:center;max-width:300px;animation:bpop .5s cubic-bezier(.2,1.4,.4,1)}
+.bpopin .be{font-size:64px;line-height:1;animation:spinin .7s cubic-bezier(.2,1.4,.4,1)}
+.bpopin small{display:block;margin-top:10px;font-size:12px;font-weight:800;color:var(--acc);text-transform:uppercase;letter-spacing:.06em}
+.bpopin b{display:block;font-family:var(--head);font-size:24px;font-weight:800;margin-top:4px}
+.bpopin span{display:block;color:var(--mut);font-size:14px;margin-top:4px}
+@keyframes bpop{from{transform:scale(.6);opacity:0}}
+@keyframes spinin{from{transform:scale(0) rotate(-180deg)}}
+@keyframes fadein{from{opacity:0}}
 #toast{position:fixed;left:50%;bottom:calc(98px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px 12px 16px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s cubic-bezier(.2,.9,.25,1);z-index:60;max-width:92vw;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{border:none;background:none;color:#ffb38f;font-weight:800;font-size:14px;padding:2px 4px}
@@ -855,7 +876,7 @@ document.querySelectorAll('.sheet').forEach(s=>{
 });
 
 /* ---------- Rendu ---------- */
-async function load(anim){recs=await DB.all();render(anim);}
+async function load(anim){recs=await DB.all();render(anim);checkBadges();}
 
 function render(anim){renderHeader();renderChips();renderList(anim);if(mode==='stats')renderStats();if(mode==='friends')renderFriends(anim);}
 
@@ -916,7 +937,7 @@ function renderList(anim){
 function renderStats(){
   const c=recs.filter(r=>!r.wish),w=recs.filter(r=>r.wish);
   const box=$('v-stats');
-  if(!c.length){box.innerHTML=`<div class="empty">${disc()}<h2>Pas encore de stats</h2><p>Ajoute quelques vinyles et tout s'affichera ici.</p><button class="btn pri" id="emptyAdd2">Ajouter un vinyle</button></div>`;$('emptyAdd2').onclick=openAdd;return;}
+  if(!c.length){box.innerHTML=`<div class="empty">${disc()}<h2>Pas encore de stats</h2><p>Ajoute quelques vinyles et tout s'affichera ici.</p><button class="btn pri" id="emptyAdd2">Ajouter un vinyle</button></div>`+badgesHtml();$('emptyAdd2').onclick=openAdd;return;}
   const sum=(a,k)=>a.reduce((s,r)=>s+(+r[k]||0),0);
   const val=sum(c,'value'),paid=sum(c,'paid'),pv=val-paid;
   const count=f=>{const m={};c.forEach(r=>{const k=f(r);if(k)m[k]=(m[k]||0)+1;});return Object.entries(m);};
@@ -935,6 +956,7 @@ function renderStats(){
       <div><span>Payé</span><b>${eur(paid)}</b></div>
       <div><span>Wishlist</span><b>${w.length}</b></div>
     </div>
+    ${badgesHtml()}
     ${top.length?`<div class="box"><h3>Les plus précieux</h3>${top.map((r,i)=>`<div class="topi" data-id="${esc(r.id)}"><span class="r">${i+1}</span>${sleeve(r)}<div class="m"><b>${esc(r.title)}</b><span>${esc(r.artist)}</span></div><span class="p">${eur(r.value)}</span></div>`).join('')}</div>`:''}
     ${bars('Genres',byCount(count(r=>r.genre&&gl(r.genre))))}
     ${bars('Artistes',byCount(count(r=>r.artist)))}
@@ -1011,7 +1033,7 @@ async function removeRec(r){
 async function markOwned(id){
   const r=recs.find(x=>x.id===id);if(!r)return;
   const prev={...r};
-  r.wish=false;r.added=Date.now();
+  r.wish=false;r.fromWish=true;r.added=Date.now();
   await DB.put(r);
   buzz([12,50,18]);
   const el=document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
@@ -1340,6 +1362,7 @@ async function loadFriends(){
   frBusy=false;
   renderHeader();if(mode==='friends')renderFriends();
   bdayReminder();
+  checkBadges();
 }
 let unsubs=[];
 function watchFriends(){
@@ -1358,7 +1381,7 @@ function renderFriends(anim){
   const mine=recs.filter(r=>!r.wish).length,mw=recs.filter(r=>r.wish).length;
   const fr=FRL.filter(p=>FD[p]);
   box.innerHTML=`
-    <div class="pcard" id="meCard">${profCard(ME,{edit:true,stats:`${plural(mine,'vinyle')} · ${plural(mw,'envie')}`,fav:recs.find(r=>r.id===ME.fav)})}</div>
+    <div class="pcard" id="meCard">${profCard(ME,{edit:true,stats:`${plural(mine,'vinyle')} · ${plural(mw,'envie')}`,fav:recs.find(r=>r.id===ME.fav)})}${badgeRow(ME.badges)}</div>
     <div class="btns" style="margin-top:0"><button class="btn pri" id="invFr">${ICON.share}Inviter des potes</button><button class="btn" id="addFr">${ICON.plusp}Par pseudo</button></div>
     ${bdayHtml()}
     ${REQ_IN.length?`<div class="sech">Demandes<small>${REQ_IN.length}</small></div>${REQ_IN.map(r=>`<div class="frow req">${avatar({name:r.fromName,color:PAL[hash(r.from)%PAL.length]})}<div class="m"><b>${esc(r.fromName)}</b><span>@${esc(r.fromPseudo)} veut t'ajouter</span></div><div class="acts"><button class="btn" data-ref="${esc(r.id)}">Refuser</button><button class="btn dark" data-acc="${esc(r.id)}">Accepter</button></div></div>`).join('')}`:''}
@@ -1390,7 +1413,7 @@ function renderFriend(anim){
   const L=(fTab==='wish'?st.w:st.c).sort((a,b)=>(+b.value||0)-(+a.value||0));
   $('fTitle').textContent='';
   $('fBody').innerHTML=`
-    <div class="pcard" style="cursor:default;margin-bottom:14px">${profCard(u,{stats:`${plural(st.c.length,'vinyle')} · ${eur(st.val)}`,fav:u.recs.find(r=>r.id===u.fav)})}</div>
+    <div class="pcard" style="cursor:default;margin-bottom:14px">${profCard(u,{stats:`${plural(st.c.length,'vinyle')} · ${eur(st.val)}`,fav:u.recs.find(r=>r.id===u.fav)})}${badgeRow(u.badges)}</div>
     <div class="segtabs"><button data-t="wish" class="${fTab==='wish'?'on':''}">Wishlist · ${st.w.length}</button><button data-t="col" class="${fTab==='col'?'on':''}">Collection · ${st.c.length}</button></div>
     ${fTab==='wish'?`<p class="note" style="margin:-6px 0 14px">Réserve un vinyle pour lui offrir : tes autres amis le verront réservé, mais pas ${esc(u.name)}, pour garder la surprise.</p>`:''}
     <div class="grid" id="fGrid">${L.length?L.map(r=>fCard(p,r)).join(''):`<div class="empty" style="padding:30px 10px"><p>${fTab==='wish'?'Sa wishlist est vide.':'Sa collection est vide.'}</p></div>`}</div>
@@ -1479,10 +1502,10 @@ async function saveProfile(){
       if(!await claimPseudo(ps)){$('pErr').textContent=`Le pseudo @${ps} est déjà pris.`;buzz([30,40,30]);return;}
       if(ME.pseudo)F.deleteDoc(fd('pseudos',ME.pseudo)).catch(()=>{});
     }
-    await F.setDoc(fd('users',UID),plain({pseudo:next.pseudo,name:next.name,bio:next.bio,photo:next.photo,banner:next.banner,genres:next.genres,fav:next.fav,bday:next.bday}));
+    await F.setDoc(fd('users',UID),plain({pseudo:next.pseudo,name:next.name,bio:next.bio,photo:next.photo,banner:next.banner,genres:next.genres,fav:next.fav,bday:next.bday,badges:ME.badges||[]}));
   }catch(e){$('pErr').textContent='Erreur de connexion, réessaie.';return;}
   finally{b.disabled=false;}
-  ME=next;SS('me',ME);buzz([10,40,14]);closeSheet();toast('Profil enregistré');render();
+  ME=next;SS('me',ME);buzz([10,40,14]);closeSheet();toast('Profil enregistré');render();checkBadges();
 }
 $('pSw').onclick=e=>{const b=e.target.closest('button');if(!b)return;PD.banner=BANNERS[+b.dataset.b];buzz(5);renderProfileEditor();};
 $('pPhoto').onclick=e=>{const b=e.target.closest('[data-ph]');if(!b)return;PD.photo=b.dataset.ph;buzz(5);renderProfileEditor();};
@@ -1733,6 +1756,82 @@ async function acceptInvite(){
     buzz([12,50,18]);toast(`🎉 Tu es maintenant ami avec ${s.data().name||'@'+s.data().pseudo}`);
     await loadFriends();
   }catch(e){console.warn(e);}
+}
+
+
+/* ---------- Succès ---------- */
+const BADGES=[
+  {id:'c1',e:'💿',n:'Premier sillon',d:'Ajouter ton premier vinyle',f:x=>[x.c.length,1]},
+  {id:'c10',e:'📀',n:'Ça commence',d:'10 vinyles dans ta collection',f:x=>[x.c.length,10]},
+  {id:'c25',e:'🗃️',n:'Bac à vinyles',d:'25 vinyles',f:x=>[x.c.length,25]},
+  {id:'c50',e:'🏛️',n:'Discothèque',d:'50 vinyles',f:x=>[x.c.length,50]},
+  {id:'c100',e:'👑',n:'Collectionneur',d:'100 vinyles',f:x=>[x.c.length,100]},
+  {id:'g3',e:'🎨',n:'Éclectique',d:'3 genres différents',f:x=>[x.genres,3]},
+  {id:'g6',e:'🌈',n:'Oreille curieuse',d:'6 genres différents',f:x=>[x.genres,6]},
+  {id:'d3',e:'⏳',n:'Voyageur du temps',d:'Des vinyles de 3 décennies',f:x=>[x.decades,3]},
+  {id:'d5',e:'🕰️',n:'Machine à remonter le temps',d:'5 décennies différentes',f:x=>[x.decades,5]},
+  {id:'old',e:'📻',n:'Vintage',d:'Un vinyle sorti avant 1970',f:x=>[x.old?1:0,1]},
+  {id:'fan',e:'🤘',n:'Fan absolu',d:'5 vinyles du même artiste',f:x=>[x.topArtist,5]},
+  {id:'mint',e:'✨',n:'Maniaque',d:'5 vinyles en état M ou NM',f:x=>[x.mint,5]},
+  {id:'v100',e:'💶',n:'Petit trésor',d:'Collection estimée à 100 €',f:x=>[Math.floor(x.val),100]},
+  {id:'v500',e:'💰',n:'Coffre-fort',d:'Collection estimée à 500 €',f:x=>[Math.floor(x.val),500]},
+  {id:'v1000',e:'💎',n:'Mine d\'or',d:'Collection estimée à 1 000 €',f:x=>[Math.floor(x.val),1000]},
+  {id:'w5',e:'💭',n:'Rêveur',d:'5 envies dans ta wishlist',f:x=>[x.w.length,5]},
+  {id:'dream',e:'🌟',n:'Rêve réalisé',d:'Passer un vinyle de ta wishlist à ta collection',f:x=>[x.dreams,1]},
+  {id:'f1',e:'🤝',n:'Pas tout seul',d:'Ton premier ami',f:x=>[x.friends,1]},
+  {id:'f5',e:'🎉',n:'La bande',d:'5 amis',f:x=>[x.friends,5]},
+  {id:'f10',e:'🏟️',n:'Populaire',d:'10 amis',f:x=>[x.friends,10]},
+  {id:'gift',e:'🎁',n:'Père Noël',d:'Réserver un vinyle à offrir à un ami',f:x=>[x.gifts,1]},
+  {id:'gift5',e:'🛷',n:'Hotte pleine',d:'5 vinyles réservés pour tes amis',f:x=>[x.gifts,5]},
+  {id:'prof',e:'🪪',n:'Profil au top',d:'Photo, bannière, bio, album fétiche et anniversaire',f:x=>[x.prof,5]}
+];
+function badgeCtx(){
+  const c=recs.filter(r=>!r.wish),w=recs.filter(r=>r.wish);
+  const am={};c.forEach(r=>{const k=(r.artist||'').toLowerCase();if(k)am[k]=(am[k]||0)+1;});
+  return {c,w,
+    genres:new Set(c.map(r=>r.genre).filter(Boolean)).size,
+    decades:new Set(c.filter(r=>+r.year).map(r=>Math.floor(r.year/10))).size,
+    old:c.some(r=>+r.year&&+r.year<1970),
+    topArtist:Math.max(0,...Object.values(am)),
+    mint:c.filter(r=>r.cond==='M'||r.cond==='NM').length,
+    val:c.reduce((a,r)=>a+(+r.value||0),0),
+    dreams:c.filter(r=>r.fromWish).length,
+    friends:FRL.length,
+    gifts:Object.values(FD).reduce((a,u)=>a+Object.values(u.gifts||{}).filter(b=>b===UID).length,0),
+    prof:[ME.photo,ME.banner&&String(ME.banner).startsWith('rec:'),ME.bio,ME.fav,ME.bday].filter(Boolean).length
+  };
+}
+function badgeStates(){const x=badgeCtx();return BADGES.map(b=>{const [cur,t]=b.f(x);return {...b,cur:Math.min(cur,t),t,ok:cur>=t};});}
+let badgeBusy=false;
+async function checkBadges(){
+  if(!UID||!ME.pseudo||badgeBusy)return;
+  const got=badgeStates().filter(b=>b.ok).map(b=>b.id);
+  const had=new Set(ME.badges||[]);
+  const fresh=got.filter(id=>!had.has(id));
+  const lost=[...had].some(id=>!got.includes(id));
+  if(!fresh.length&&!lost)return;
+  badgeBusy=true;
+  const first=!ME.badges;
+  ME.badges=got;SS('me',ME);
+  try{await F.setDoc(fd('users',UID),{badges:got},{merge:true});}catch(e){}
+  badgeBusy=false;
+  if(!first)fresh.forEach((id,i)=>setTimeout(()=>celebrate(BADGES.find(b=>b.id===id)),i*2600));
+  if(mode==='stats')renderStats();
+}
+function celebrate(b){
+  if(!b)return;
+  const el=document.createElement('div');el.className='bpop';
+  el.innerHTML=`<div class="bpopin"><div class="be">${b.e}</div><small>Succès débloqué</small><b>${esc(b.n)}</b><span>${esc(b.d)}</span></div>`;
+  document.body.appendChild(el);buzz([20,60,20,60,40]);
+  el.onclick=()=>el.remove();setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),400);},2400);
+}
+function badgesHtml(){
+  const L=badgeStates(),n=L.filter(b=>b.ok).length;
+  return `<div class="box"><h3>Succès <small style="font-family:var(--body);font-size:13px;color:var(--mut);font-weight:700">${n}/${L.length}</small></h3><div class="badges">${L.sort((a,b)=>(b.ok-a.ok)||(b.cur/b.t-a.cur/a.t)).map(b=>`<div class="bdg${b.ok?'':' lock'}"><div class="be">${b.e}</div><div class="bm"><b>${esc(b.n)}</b><span>${esc(b.d)}</span>${b.ok?'':`<div class="bp"><i style="width:${Math.round(b.cur/b.t*100)}%"></i></div><em>${b.cur}/${b.t}</em>`}</div></div>`).join('')}</div></div>`;
+}
+function badgeRow(ids){
+  const L=BADGES.filter(b=>(ids||[]).includes(b.id));
+  return L.length?`<div class="brow">${L.map(b=>`<span title="${esc(b.n)}">${b.e}</span>`).join('')}</div>`:'';
 }
 
 /* ---------- Événements ---------- */
