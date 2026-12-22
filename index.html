@@ -384,6 +384,12 @@ video{width:100%;border-radius:18px;background:#000;display:block;aspect-ratio:3
 .reshead{display:flex;align-items:center;gap:10px;margin:14px 0 4px;font-weight:800}
 .reshead button{border:none;background:var(--soft);border-radius:999px;padding:7px 12px;font-weight:800;font-size:13px}
 .res.art img{border-radius:50%}
+.bday{display:flex;align-items:center;gap:12px;background:var(--acc-soft);border-radius:18px;padding:12px;margin-bottom:8px;cursor:pointer;transition:transform .12s}
+.bday:active{transform:scale(.97)}
+.bday .ic{font-size:26px}
+.bday .m{flex:1;min-width:0}
+.bday .m b{display:block;font-size:15px}
+.bday .m span{font-size:13px;color:var(--acc);font-weight:700}
 #toast{position:fixed;left:50%;bottom:calc(98px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px 12px 16px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s cubic-bezier(.2,.9,.25,1);z-index:60;max-width:92vw;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{border:none;background:none;color:#ffb38f;font-weight:800;font-size:14px;padding:2px 4px}
@@ -599,6 +605,7 @@ video{width:100%;border-radius:18px;background:#000;display:block;aspect-ratio:3
       </div>
       <div class="field"><label>Bio <span id="pBioN" style="float:right;text-transform:none;letter-spacing:0">0/160</span></label><textarea id="pBio" maxlength="160" placeholder="Ce que tu écoutes, ce que tu cherches, ton disquaire préféré…"></textarea></div>
       <div class="field"><label>Album fétiche</label><div class="favpick" id="pFav"></div></div>
+      <div class="field"><label>Mon anniversaire <span class="lhint">pour que tes amis pensent à toi</span></label><div class="two"><label class="selbox"><select id="pBdD"></select><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></label><label class="selbox"><select id="pBdM"></select><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></label></div></div>
       <div class="field"><label>Mes genres préférés</label><div class="seg wrap" id="pGenres"></div></div>
     </div>
     <div class="sfoot"><div class="err" id="pErr"></div><button class="btn pri full" id="pSave">Enregistrer mon profil</button></div>
@@ -688,6 +695,7 @@ const ICON={
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>',
   arrow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
   edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>',
   gift:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9" width="17" height="11" rx="1.5"/><path d="M2.5 9h19M12 9v11M12 9S10.5 4 8 4.5 7.5 9 12 9zm0 0s1.5-5 4-4.5S16.5 9 12 9z"/></svg>',
   chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -720,7 +728,8 @@ const GMIG={'Soul':'Funk / Soul','R&B':'Funk / Soul','Funk':'Funk / Soul','Metal
 const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch(e){return d;}};
 const SS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){toast('Plus de place pour enregistrer (image trop lourde ?)');return false;}};
 let FRL=[],REQ_IN=[],REQ_OUT=[],FD={};
-const ME0={pseudo:'',name:'',bio:'',photo:'',banner:'',genres:[],fav:''};
+const ME0={pseudo:'',name:'',bio:'',photo:'',banner:'',genres:[],fav:'',bday:''};
+const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 let ME=Object.assign({pseudo:'',name:'',bio:'',photo:'',banner:BANNERS[0],genres:[],fav:''},LS('me',{}));
 let PD=null;
 if(typeof ME.photo!=='string'||ME.photo.startsWith('data:'))ME.photo='';
@@ -1330,6 +1339,7 @@ async function loadFriends(){
   }catch(e){console.warn(e);}
   frBusy=false;
   renderHeader();if(mode==='friends')renderFriends();
+  bdayReminder();
 }
 let unsubs=[];
 function watchFriends(){
@@ -1349,14 +1359,17 @@ function renderFriends(anim){
   const fr=FRL.filter(p=>FD[p]);
   box.innerHTML=`
     <div class="pcard" id="meCard">${profCard(ME,{edit:true,stats:`${plural(mine,'vinyle')} · ${plural(mw,'envie')}`,fav:recs.find(r=>r.id===ME.fav)})}</div>
-    <button class="btn pri full" id="addFr">${ICON.plusp}Ajouter un ami</button>
+    <div class="btns" style="margin-top:0"><button class="btn pri" id="invFr">${ICON.share}Inviter des potes</button><button class="btn" id="addFr">${ICON.plusp}Par pseudo</button></div>
+    ${bdayHtml()}
     ${REQ_IN.length?`<div class="sech">Demandes<small>${REQ_IN.length}</small></div>${REQ_IN.map(r=>`<div class="frow req">${avatar({name:r.fromName,color:PAL[hash(r.from)%PAL.length]})}<div class="m"><b>${esc(r.fromName)}</b><span>@${esc(r.fromPseudo)} veut t'ajouter</span></div><div class="acts"><button class="btn" data-ref="${esc(r.id)}">Refuser</button><button class="btn dark" data-acc="${esc(r.id)}">Accepter</button></div></div>`).join('')}`:''}
     ${REQ_OUT.length?`<div class="sech">En attente</div>${REQ_OUT.map(r=>`<div class="frow req" style="cursor:default">${avatar({name:r.toName,color:PAL[hash(r.to)%PAL.length]})}<div class="m"><b>${esc(r.toName)}</b><span>Demande envoyée à @${esc(r.toPseudo)}…</span></div><div class="acts"><button class="btn" data-cancel="${esc(r.id)}">Annuler</button></div></div>`).join('')}`:''}
     <div class="sech">Mes amis</div>
     <div id="frList">${fr.length?fr.map(p=>{const u=FD[p],st=fStats(u),ng=st.w.filter(r=>u.gifts[r.id]===UID).length;return `<div class="frow" data-f="${esc(p)}">${avatar(u)}<div class="m"><b>${esc(u.name)}</b><span>${plural(st.c.length,'vinyle')} · ${plural(st.w.length,'envie')}${ng?` · <span style="color:var(--ok);font-weight:700">${ng} cadeau${ng>1?'x':''} prévu${ng>1?'s':''}</span>`:''}</span></div><div class="covs">${st.w.slice(0,3).map(r=>sleeve(r)).join('')}</div><span class="chev">${ICON.chev}</span></div>`;}).join(''):`<div class="empty" style="padding:30px 10px"><h2>Pas encore d'amis</h2><p>Ajoute tes potes avec leur pseudo pour voir leurs collections et leurs envies.</p></div>`}</div>`;
   if(anim){const l=$('frList');l.classList.add('stagger');[...l.children].forEach((c,i)=>c.style.animationDelay=i*40+'ms');}
   $('addFr').onclick=openAddFriend;
+  $('invFr').onclick=shareInvite;
   $('meCard').onclick=openProfile;
+  box.querySelectorAll('[data-bd]').forEach(el=>el.onclick=()=>openFriend(el.dataset.bd));
   box.querySelectorAll('[data-f]').forEach(el=>el.onclick=()=>openFriend(el.dataset.f));
   box.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const r=REQ_IN.find(x=>x.id===b.dataset.acc);if(!r)return;b.disabled=true;try{await acceptReq(r);buzz([10,40,14]);toast(`${r.fromName} est maintenant ton ami`);}catch(err){toast('Impossible d\'accepter, réessaie.');}await loadFriends();});
   box.querySelectorAll('[data-ref]').forEach(b=>b.onclick=async e=>{e.stopPropagation();b.disabled=true;try{await F.deleteDoc(fd('requests',b.dataset.ref));buzz(10);toast('Demande refusée');}catch(err){toast('Erreur, réessaie.');}await loadFriends();});
@@ -1444,6 +1457,10 @@ function renderProfileEditor(){
 function openProfile(){
   PD=JSON.parse(JSON.stringify(ME));
   $('pName').value=PD.name;$('pPseudo').value=PD.pseudo;$('pBio').value=PD.bio||'';$('pErr').textContent='';
+  const [bm,bd]=(PD.bday||'').split('-');
+  $('pBdD').innerHTML='<option value="">Jour</option>'+Array.from({length:31},(_,i)=>`<option value="${String(i+1).padStart(2,'0')}">${i+1}</option>`).join('');
+  $('pBdM').innerHTML='<option value="">Mois</option>'+MOIS.map((m,i)=>`<option value="${String(i+1).padStart(2,'0')}">${m}</option>`).join('');
+  $('pBdD').value=bd||'';$('pBdM').value=bm||'';
   renderProfileEditor();
   $('sProfile').querySelector('.sbody').scrollTop=0;
   if(stack[stack.length-1]==='sSet')swapSheet('sProfile');else openSheet('sProfile');
@@ -1453,14 +1470,16 @@ async function saveProfile(){
   const nm=$('pName').value.trim();
   if(!nm){$('pErr').textContent='Ton prénom est obligatoire.';buzz([30,40,30]);return;}
   if(ps.length<3||ps.length>20){$('pErr').textContent='Ton pseudo doit faire au moins 3 caractères (lettres, chiffres, _ ou .).';buzz([30,40,30]);return;}
-  const next={...PD,name:nm,pseudo:ps,bio:$('pBio').value.trim().slice(0,160)};
+  const dd=$('pBdD').value,mm=$('pBdM').value;
+  if(!!dd!==!!mm){$('pErr').textContent='Choisis le jour et le mois de ton anniversaire (ou aucun des deux).';buzz([30,40,30]);return;}
+  const next={...PD,name:nm,pseudo:ps,bio:$('pBio').value.trim().slice(0,160),bday:dd?mm+'-'+dd:''};
   const b=$('pSave');b.disabled=true;
   try{
     if(ps!==ME.pseudo){
       if(!await claimPseudo(ps)){$('pErr').textContent=`Le pseudo @${ps} est déjà pris.`;buzz([30,40,30]);return;}
       if(ME.pseudo)F.deleteDoc(fd('pseudos',ME.pseudo)).catch(()=>{});
     }
-    await F.setDoc(fd('users',UID),plain({pseudo:next.pseudo,name:next.name,bio:next.bio,photo:next.photo,banner:next.banner,genres:next.genres,fav:next.fav}));
+    await F.setDoc(fd('users',UID),plain({pseudo:next.pseudo,name:next.name,bio:next.bio,photo:next.photo,banner:next.banner,genres:next.genres,fav:next.fav,bday:next.bday}));
   }catch(e){$('pErr').textContent='Erreur de connexion, réessaie.';return;}
   finally{b.disabled=false;}
   ME=next;SS('me',ME);buzz([10,40,14]);closeSheet();toast('Profil enregistré');render();
@@ -1565,7 +1584,7 @@ function showAuth(m){
   aMode=m;const sc=$('authScr');sc.dataset.m=m;sc.classList.add('on');document.body.classList.add('lock');
   $('aTabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
   $('aGo').textContent=m==='signup'?'Créer mon compte':m==='login'?'Me connecter':'Valider mon profil';
-  $('aSub').textContent=m==='setup'?'Dernière étape : choisis ton prénom et ton pseudo.':'Ta collection de vinyles, partout et avec tes potes.';
+  $('aSub').textContent=m==='setup'?'Dernière étape : choisis ton prénom et ton pseudo.':localStorage.getItem('pendingInvite')?'Un pote t\'a invité 🎉 Crée ton compte pour le rejoindre.':'Ta collection de vinyles, partout et avec tes potes.';
   $('aPass').autocomplete=m==='signup'?'new-password':'current-password';
   $('aErr').textContent='';
 }
@@ -1611,6 +1630,7 @@ async function onSignedIn(u){
   hideAuth();
   await syncDown();
   watchFriends();
+  await acceptInvite();
   render();
   if(!localStorage.getItem('dgToken'))openTuto(true);
 }
@@ -1670,6 +1690,50 @@ async function acRun(field){
 }));
 $('eForm').elements.artist.addEventListener('input',()=>acQueue('artist'));
 $('eForm').elements.title.addEventListener('input',()=>acQueue('title'));
+
+
+/* ---------- Invitations & anniversaires ---------- */
+function daysUntil(bday){
+  if(!/^\d{2}-\d{2}$/.test(bday||''))return null;
+  const [m,d]=bday.split('-').map(Number),now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  let n=new Date(now.getFullYear(),m-1,d);if(n<t0)n=new Date(now.getFullYear()+1,m-1,d);
+  return Math.round((n-t0)/86400000);
+}
+function upcomingBdays(max=30){return FRL.map(p=>FD[p]).filter(u=>u&&u.bday).map(u=>({u,d:daysUntil(u.bday)})).filter(x=>x.d!==null&&x.d<=max).sort((a,b)=>a.d-b.d);}
+function bdayHtml(){
+  const L=upcomingBdays(30);if(!L.length)return '';
+  const when=d=>d===0?'C\'est aujourd\'hui !':d===1?'Demain':`Dans ${d} jours`;
+  return `<div class="sech">Anniversaires à venir</div>`+L.map(({u,d})=>{const nw=u.recs.filter(r=>r.wish).length;const [m,dd]=u.bday.split('-');return `<div class="bday" data-bd="${esc(u.uid)}"><span class="ic">🎂</span><div class="m"><b>${esc(u.name)} · ${+dd} ${MOIS[+m-1]}</b><span>${when(d)}${nw?` · ${plural(nw,'envie')} dans sa wishlist`:''}</span></div><span class="chev">${ICON.chev}</span></div>`;}).join('');
+}
+function bdayReminder(){
+  const L=upcomingBdays(7);if(!L.length)return;
+  const key='bdayShown',today=new Date().toISOString().slice(0,10);
+  if(localStorage.getItem(key)===today)return;localStorage.setItem(key,today);
+  const {u,d}=L[0];
+  toast(`🎂 ${u.name} fête son anniversaire ${d===0?'aujourd\'hui':d===1?'demain':'dans '+d+' jours'}`,{label:'Sa wishlist',fn:()=>{go('friends');openFriend(u.uid);}});
+}
+async function shareInvite(){
+  const url=`${location.origin}${location.pathname}?invite=${encodeURIComponent(UID)}`;
+  try{await F.setDoc(fd('invites',UID),{pseudo:ME.pseudo,name:ME.name,at:Date.now()});}catch(e){toast('Erreur, réessaie.');return;}
+  const text=`${ME.name} t'invite sur Vinylothèque pour partager vos collections de vinyles 🎶`;
+  try{
+    if(navigator.share)await navigator.share({title:'Vinylothèque',text,url});
+    else{await navigator.clipboard.writeText(text+' '+url);toast('Lien d\'invitation copié');}
+  }catch(e){}
+}
+(function(){const q=new URLSearchParams(location.search).get('invite');if(q&&/^[A-Za-z0-9]{10,40}$/.test(q)){localStorage.setItem('pendingInvite',q);history.replaceState(null,'',location.pathname);}})();
+async function acceptInvite(){
+  const inv=localStorage.getItem('pendingInvite');if(!inv)return;
+  localStorage.removeItem('pendingInvite');
+  if(inv===UID)return;
+  try{
+    const s=await F.getDoc(fd('invites',inv));if(!s.exists())return;
+    await F.setDoc(fd('users',UID,'friends',inv),{at:Date.now()});
+    await F.setDoc(fd('users',inv,'friends',UID),{at:Date.now()});
+    buzz([12,50,18]);toast(`🎉 Tu es maintenant ami avec ${s.data().name||'@'+s.data().pseudo}`);
+    await loadFriends();
+  }catch(e){console.warn(e);}
+}
 
 /* ---------- Événements ---------- */
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
